@@ -12,6 +12,9 @@ abstract class AppTray {
 }
 
 class NativeAppTray implements AppTray {
+  NativeAppTray({this.waitForHost = false});
+
+  final bool waitForHost;
   TrayIcon? _icon;
   Menu? _menu;
   Image? _image;
@@ -24,7 +27,7 @@ class NativeAppTray implements AppTray {
     required Future<void> Function() hide,
     required Future<void> Function() exit,
   }) async {
-    if (!await trayHostAvailable()) return false;
+    if (!await trayHostAvailable(waitForHost: waitForHost)) return false;
     if (!TrayManager.instance.isSupported()) return false;
     if (!_createResources()) return false;
     _icon!.icon = _image;

@@ -8,26 +8,26 @@ import 'features/engine/xray_policy.dart';
 import 'features/profiles/profile_validator.dart';
 import 'features/profiles/profile_vault.dart';
 import 'features/profiles/profiles_cubit.dart';
+import 'settings/app_tray.dart';
 import 'settings/settings_cubit.dart';
-import 'settings/window_placement.dart';
 import 'settings/startup_cubit.dart';
 import 'settings/tray_cubit.dart';
+import 'settings/window_placement.dart';
 import 'theme/gruvbox.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
   await WindowPlacement.initialize(showWindow: false);
-  final tray = TrayCubit();
+  final startHidden = StartupCubit.shouldStartInTray(arguments, preferences);
+  final tray = TrayCubit(tray: NativeAppTray(waitForHost: startHidden));
   WindowPlacement.afterClose = tray.close;
   WindowPlacement.tryHideToTray = () => tray.minimizeIfEnabled(
     preferences.getBool(StartupCubit.minimizeToTrayKey) ?? false,
   );
   WindowPlacement.tryCloseToTray = () =>
       tray.minimizeIfEnabled(StartupCubit.shouldCloseToTray(preferences));
-  await tray.start(
-    hidden: StartupCubit.shouldStartInTray(arguments, preferences),
-  );
+  await tray.start(hidden: startHidden);
   final engine = EngineManager();
   final xray = EngineManager(policy: xrayPolicy);
   final profiles = ProfilesCubit(

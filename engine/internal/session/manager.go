@@ -366,7 +366,7 @@ func configuration(r Request, socks, http string) ([]byte, error) {
 	json.Unmarshal([]byte(socksPort), &sp)
 	json.Unmarshal([]byte(httpPort), &hp)
 	data["inbounds"] = []any{
-		map[string]any{"tag": "manager-socks", "listen": "127.0.0.1", "port": sp, "protocol": "socks", "settings": map[string]any{"auth": "noauth", "udp": r.AllTraffic}},
+		map[string]any{"tag": "manager-socks", "listen": "127.0.0.1", "port": sp, "protocol": "socks", "settings": map[string]any{"auth": "noauth", "udp": true}},
 		map[string]any{"tag": "manager-http", "listen": "127.0.0.1", "port": hp, "protocol": "http", "settings": map[string]any{}},
 	}
 	data["log"] = map[string]any{"loglevel": "none"}

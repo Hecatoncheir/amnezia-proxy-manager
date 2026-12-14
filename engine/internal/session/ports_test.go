@@ -1,10 +1,29 @@
 package session
 
 import (
+	"encoding/json"
 	"net"
 	"strconv"
 	"testing"
 )
+
+func TestXrayProxyEnablesSOCKSUDP(t *testing.T) {
+	config, err := configuration(Request{Family: "xray", Configuration: `{"outbounds":[]}`}, SocksAddress, HTTPAddress)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Inbounds []struct {
+			Settings struct{ UDP bool }
+		}
+	}
+	if err := json.Unmarshal(config, &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Inbounds) == 0 || !result.Inbounds[0].Settings.UDP {
+		t.Fatal("UDP в обычном режиме SOCKS5 выключен")
+	}
+}
 
 func portNumber(t *testing.T, address string) *int {
 	t.Helper()
