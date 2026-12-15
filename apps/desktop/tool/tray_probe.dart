@@ -40,13 +40,70 @@ Future<void> main(List<String> arguments) async {
     report['maximizedSaved'] =
         WindowGeometry.decode(preferences.getString('tray-probe'))?.maximized ==
         true;
-    await tray.close();
-    report['success'] = report.values.every((value) => value == true);
-    await File(arguments.single).writeAsString(jsonEncode(report));
-    exit(report['success'] == true ? 0 : 1);
+    await _checkNativeClose(tray, report, arguments);
+    await _checkExit(tray, report, arguments);
   } catch (error) {
-    await File(arguments.single)
+    await File(arguments.first)
         .writeAsString(jsonEncode({'error': error.runtimeType.toString()}));
     exit(1);
+  }
+}
+
+Future<void> _checkNativeClose(
+  TrayCubit tray,
+  Map<String, Object?> report,
+  List<String> arguments,
+) async {
+  var cleanupCalled = false;
+  WindowPlacement.beforeClose = () async {
+    cleanupCalled = true;
+  };
+  WindowPlacement.tryCloseToTray = () => tray.minimizeIfEnabled(true);
+  await tray.open();
+  if (arguments.contains('--native-button')) {
+    await _waitForCloseButton(tray, arguments.first);
+  } else {
+    await windowManager.close();
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  report['nativeCloseHidesWindow'] = !await windowManager.isVisible();
+  report['nativeCloseKeepsTray'] = tray.state.ready && tray.state.hidden;
+  report['nativeCloseKeepsConnection'] = !cleanupCalled;
+  await tray.open();
+  report['openedAfterNativeClose'] = await windowManager.isVisible();
+}
+
+Future<void> _checkExit(
+  TrayCubit tray,
+  Map<String, Object?> report,
+  List<String> arguments,
+) async {
+  var cleanupCalls = 0;
+  WindowPlacement.beforeClose = () async {
+    cleanupCalls++;
+  };
+  WindowPlacement.afterClose = () async {
+    await tray.close();
+    report['exitCleansUpOnce'] = cleanupCalls == 1;
+    report['success'] = report.values.every((value) => value == true);
+    await File(arguments.first).writeAsString(jsonEncode(report));
+  };
+  if (arguments.contains('--close-disabled')) {
+    WindowPlacement.tryCloseToTray = () async => false;
+    await windowManager.close();
+    return;
+  }
+  await tray.exitApplication();
+}
+
+Future<void> _waitForCloseButton(TrayCubit tray, String report) async {
+  await windowManager.setTitle('Проверка закрытия в трей');
+  await File('$report.ready').writeAsString('ready');
+  final deadline = DateTime.now().add(const Duration(seconds: 90));
+  while (!tray.state.hidden) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw StateError('Не получено событие закрытия окна');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
   }
 }
